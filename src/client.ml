@@ -1118,27 +1118,33 @@ module MakeClient(Mode: Mode) = struct
     let command = "MSETNX" :: (interleave items) in
     send_request connection command >>= return_bool
 
-  let set connection ?ex:(ex=0) ?px:(px=0) ?nx:(nx=false) ?xx:(xx=false) key value =
+  let set connection ?ex:(ex=0) ?px:(px=0) ?nx:(nx=false) ?xx:(xx=false) ?keepttl:(keepttl=false) key value =
     match (nx, xx) with
     | (true, true) ->
       IO.fail (Invalid_argument "SET command can contain only one of NX or XX options.")
     | _ ->
-      let ex = match ex with
-        | 0 -> []
-        | _ -> ["EX"; string_of_int ex] in
-      let px = match px with
-        | 0 -> []
-        | _ -> ["PX"; string_of_int px] in
-      let nx = match nx with
-        | false -> []
-        | true -> ["NX"] in
-      let xx = match xx with
-        | false -> []
-        | true -> ["XX"] in
-      let base_command = [ "SET"; key; value; ] in
-      let args = List.concat [ex; px; nx; xx] in
-      let command = List.concat [base_command; args] in
-      send_request connection command >>= return_ok_or_nil
+      if keepttl && (ex > 0 || px > 0) then
+        IO.fail (Invalid_argument "SET command cannot combine KEEPTTL with EX or PX options.")
+      else
+        let ex = match ex with
+          | 0 -> []
+          | _ -> ["EX"; string_of_int ex] in
+        let px = match px with
+          | 0 -> []
+          | _ -> ["PX"; string_of_int px] in
+        let nx = match nx with
+          | false -> []
+          | true -> ["NX"] in
+        let xx = match xx with
+          | false -> []
+          | true -> ["XX"] in
+        let keepttl = match keepttl with
+          | false -> []
+          | true -> ["KEEPTTL"] in
+        let base_command = [ "SET"; key; value; ] in
+        let args = List.concat [ex; px; nx; xx; keepttl] in
+        let command = List.concat [base_command; args] in
+        send_request connection command >>= return_ok_or_nil
 
   let setex connection key seconds value =
     let seconds = string_of_int seconds in
@@ -2012,27 +2018,33 @@ module MakeClient(Mode: Mode) = struct
           | _ -> assert false
         ) responses
 
-    let set ?ex:(ex=0) ?px:(px=0) ?nx:(nx=false) ?xx:(xx=false) key value =
+    let set ?ex:(ex=0) ?px:(px=0) ?nx:(nx=false) ?xx:(xx=false) ?keepttl:(keepttl=false) key value =
       match (nx, xx) with
       | (true, true) ->
         raise (Invalid_argument "SET command can contain only one of NX or XX options.")
       | _ ->
-        let ex = match ex with
-          | 0 -> []
-          | _ -> ["EX"; string_of_int ex] in
-        let px = match px with
-          | 0 -> []
-          | _ -> ["PX"; string_of_int px] in
-        let nx = match nx with
-          | false -> []
-          | true -> ["NX"] in
-        let xx = match xx with
-          | false -> []
-          | true -> ["XX"] in
-        let base_command = [ "SET"; key; value; ] in
-        let args = List.concat [ex; px; nx; xx] in
-        let command = List.concat [base_command; args] in
-        command
+        if keepttl && (ex > 0 || px > 0) then
+          raise (Invalid_argument "SET command cannot combine KEEPTTL with EX or PX options.")
+        else
+          let ex = match ex with
+            | 0 -> []
+            | _ -> ["EX"; string_of_int ex] in
+          let px = match px with
+            | 0 -> []
+            | _ -> ["PX"; string_of_int px] in
+          let nx = match nx with
+            | false -> []
+            | true -> ["NX"] in
+          let xx = match xx with
+            | false -> []
+            | true -> ["XX"] in
+          let keepttl = match keepttl with
+            | false -> []
+            | true -> ["KEEPTTL"] in
+          let base_command = [ "SET"; key; value; ] in
+          let args = List.concat [ex; px; nx; xx; keepttl] in
+          let command = List.concat [base_command; args] in
+          command
 
     let del keys =
       "DEL" :: keys

@@ -143,7 +143,9 @@ end = struct
     Client.set conn ~ex:20 key value >>=
     io_assert "Can set ex key which is already set" ((=) true) >>= fun () ->
     Client.set conn ~px:200 key value >>=
-    io_assert "Can set ex key which is already set" ((=) true) >>= fun () ->
+    io_assert "Can set px key which is already set" ((=) true) >>= fun () ->
+    Client.set conn ~keepttl:true key value >>=
+    io_assert "Can set key with keepttl" ((=) true) >>= fun () ->
     Client.get conn key >>=
     io_assert "Key and value mismatch" ((=) (Some value)) >>= fun () ->
     Client.getset conn key value >>=
@@ -254,7 +256,15 @@ end = struct
     Client.persist conn key >>=
     io_assert "Can't remove existing timeout on key" ((=) true)  >>= fun () ->
     Client.ttl conn key >>=
-    io_assert "Can't check expiration timeout for key" ((=) None)
+    io_assert "Can't check expiration timeout for key" ((=) None) >>= fun () ->
+    (* Set key with a 100s TTL, then overwrite with keepttl and verify TTL is retained *)
+    Client.set conn ~ex:100 key value >>=
+    io_assert "Can set key with ex" ((=) true) >>= fun () ->
+    Client.set conn ~keepttl:true key value >>=
+    io_assert "Can set key with keepttl" ((=) true) >>= fun () ->
+    Client.ttl conn key >>=
+    io_assert "TTL should be retained after set with keepttl"
+      (function None -> false | Some x -> x > 0 && x <= 100)
 
   let test_case_expireat conn =
     let key = redis_string_bucket () in

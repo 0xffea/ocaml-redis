@@ -10,3 +10,4 @@
 *.exe
 /result*
 /socket/redis.sock
+_opam

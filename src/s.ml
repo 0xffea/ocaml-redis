@@ -317,10 +317,11 @@ module type Client = sig
   (** Sets the given keys to their respective values. MSETNX will not perform any operation at all even if just a single key already exists. *)
   val msetnx : connection -> (string * string) list -> bool IO.t
 
-  (** Set key to hold the string value. *)
+  (** Set key to hold the string value.
+      @param keepttl retain the existing TTL on the key (since Redis 6.0). *)
   val set :
     connection ->
-    ?ex:int -> ?px:int -> ?nx:bool -> ?xx:bool ->
+    ?ex:int -> ?px:int -> ?nx:bool -> ?xx:bool -> ?keepttl:bool ->
     string -> string -> bool IO.t
 
   (** Set key to hold the string value and set key to timeout after a given number of seconds. *)
@@ -803,7 +804,7 @@ module type Client = sig
 
     val empty : command
 
-    val set : ?ex:int -> ?px:int -> ?nx:bool -> ?xx:bool -> string -> string -> command
+    val set : ?ex:int -> ?px:int -> ?nx:bool -> ?xx:bool -> ?keepttl:bool -> string -> string -> command
 
     (** Delete a key; returns the number of keys removed. *)
     val del : string list -> command
